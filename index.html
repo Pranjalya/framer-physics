@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Circular Harmonic Resonator</title>
+    <style>
+        :root {
+            --bg-color: #0b0c10;
+            --panel-bg: rgba(31, 40, 51, 0.85);
+            --text-color: #c5c6c7;
+            --accent-color: #66fcf1;
+            --accent-dim: #45a29e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+        }
+
+        header {
+            text-align: center;
+            z-index: 10;
+            margin-top: 5px;
+        }
+
+        header h1 {
+            font-size: 1.4rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            color: #ffffff;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+
+        header p {
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+            color: var(--accent-dim);
+        }
+
+        /* Tab Controls */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin: 8px 0;
+            z-index: 10;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: 1px solid var(--accent-dim);
+            color: var(--text-color);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn.active {
+            background: var(--accent-color);
+            color: var(--bg-color);
+            border-color: var(--accent-color);
+            font-weight: bold;
+            box-shadow: 0 0 8px rgba(102, 252, 241, 0.4);
+        }
+
+        /* Container for layered canvases */
+        #canvas-container {
+            position: relative;
+            width: 70vmin;
+            height: 70vmin;
+            max-width: 440px;
+            max-height: 440px;
+            aspect-ratio: 1 / 1;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            touch-action: none;
+        }
+
+        #static-canvas {
+            z-index: 1;
+        }
+
+        #dynamic-canvas {
+            z-index: 2;
+            background: transparent;
+            cursor: crosshair;
+        }
+
+        /* Minimalist Control Panel */
+        #controls {
+            z-index: 10;
+            background: var(--panel-bg);
+            border: 1px solid var(--accent-dim);
+            border-radius: 12px;
+            padding: 10px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            align-items: center;
+            max-width: 95%;
+            backdrop-filter: blur(8px);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+        }
+
+        label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-color);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 90px;
+            height: 4px;
+            background: #c5c6c7;
+            border-radius: 2px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+        }
+
+        #btn-clear {
+            background: transparent;
+            border: 1px solid var(--accent-color);
+            color: var(--accent-color);
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        #btn-clear:hover {
+            background: var(--accent-color);
+            color: var(--bg-color);
+        }
+
+        footer {
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+            color: rgba(197, 198, 199, 0.6);
+            z-index: 10;
+            margin-bottom: 5px;
+        }
+
+        footer a {
+            color: var(--accent-color);
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        footer a:hover {
+            color: #ffffff;
+            text-decoration: underline;
+        }
+
+        #audio-prompt {
+            position: absolute;
+            top: 15px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--accent-color);
+            font-size: 0.75rem;
+            color: #ffffff;
+            z-index: 100;
+            pointer-events: none;
+            display: none;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="audio-prompt">Tap inside the circle to activate audio</div>
+
+    <header>
+        <h1>Circular Harmonic Resonator</h1>
+        <p>Physics, Sound, and Geometry Simulation</p>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="classic">Classic (Center-to-Edge)</button>
+        <button class="tab-btn" data-tab="elastic">Elastic (Edge-to-Ball)</button>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="static-canvas"></canvas>
+        <canvas id="dynamic-canvas"></canvas>
+    </div>
+
+    <div id="controls">
+        <div class="control-group">
+            <label for="gravity">Gravity</label>
+            <input type="range" id="gravity" min="0" max="15" step="0.5" value="5">
+        </div>
+        <div class="control-group">
+            <label for="elasticity">Elasticity</label>
+            <input type="range" id="elasticity" min="0.95" max="1.05" step="0.005" value="1.00">
+        </div>
+        <div class="control-group">
+            <label for="scale">Scale</label>
+            <select id="scale"
+                style="background: transparent; color: white; border: 1px solid var(--accent-dim); padding: 3px; border-radius: 4px; font-size: 0.75rem; outline: none;">
+                <option value="pentatonic">Pentatonic</option>
+                <option value="chromatic">Chromatic</option>
+                <option value="minor">Natural Minor</option>
+            </select>
+        </div>
+        <button id="btn-clear">Clear Trails</button>
+    </div>
+
+    <footer>
+        Created by <a href="https://github.com/Pranjalya" target="_blank" rel="noopener noreferrer">Pranjalya Tiwari
+            (github.com/Pranjalya)</a>
+    </footer>
+
+    <script>
+        // --- AUDIO SYSTEM ---
+        class WebAudioSynth {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.unlocked = false;
+
+                this.pentatonic = [
+                    130.81, 146.83, 164.81, 196.00, 220.00,
+                    261.63, 293.66, 329.63, 392.00, 440.00,
+                    523.25, 587.33, 659.25, 783.99, 880.00
+                ];
+
+                this.chromatic = Array.from({ length: 16 }, (_, i) => 130.81 * Math.pow(2, i / 12));
+
+                this.minor = [
+                    110.00, 123.47, 130.81, 146.83, 164.81, 174.61, 196.00,
+                    220.00, 246.94, 261.63, 293.66, 329.63, 349.23, 392.00,
+                    440.00, 493.88
+                ];
+
+                this.currentScale = this.pentatonic;
+            }
+
+            init() {
+                if (this.ctx) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                this.masterGain.connect(this.ctx.destination);
+                this.unlocked = true;
+                document.getElementById('audio-prompt').style.display = 'none';
+            }
+
+            playAngle(angle, scaleType, isPegHit = false) {
+                if (!this.unlocked) return;
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+
+                if (scaleType === 'chromatic') this.currentScale = this.chromatic;
+                else if (scaleType === 'minor') this.currentScale = this.minor;
+                else this.currentScale = this.pentatonic;
+
+                const normalizedAngle = (angle + Math.PI) / (2 * Math.PI);
+                const noteIndex = Math.floor(normalizedAngle * this.currentScale.length);
+                let freq = this.currentScale[Math.min(noteIndex, this.currentScale.length - 1)];
+
+                if (isPegHit) {
+                    freq = freq * 2.0; // Play peg hit notes an octave higher
+                }
+
+                const now = this.ctx.currentTime;
+
+                const oscMain = this.ctx.createOscillator();
+                const oscOvertone = this.ctx.createOscillator();
+                const synthGain = this.ctx.createGain();
+                const biquadFilter = this.ctx.createBiquadFilter();
+
+                oscMain.type = isPegHit ? 'sine' : 'triangle';
+                oscMain.frequency.setValueAtTime(freq, now);
+
+                oscOvertone.type = 'sine';
+                oscOvertone.frequency.setValueAtTime(freq * 2.0, now);
+
+                biquadFilter.type = 'lowpass';
+                biquadFilter.frequency.setValueAtTime(isPegHit ? 2200 : 1400, now);
+                biquadFilter.frequency.exponentialRampToValueAtTime(120, now + (isPegHit ? 0.8 : 1.2));
+
+                synthGain.gain.setValueAtTime(0, now);
+                synthGain.gain.linearRampToValueAtTime(isPegHit ? 0.45 : 0.35, now + 0.004);
+                synthGain.gain.exponentialRampToValueAtTime(0.0001, now + (isPegHit ? 0.9 : 1.5));
+
+                oscMain.connect(biquadFilter);
+                oscOvertone.connect(biquadFilter);
+                biquadFilter.connect(synthGain);
+                synthGain.connect(this.masterGain);
+
+                oscMain.start(now);
+                oscOvertone.start(now);
+
+                oscMain.stop(now + 1.6);
+                oscOvertone.stop(now + 1.6);
+            }
+        }
+
+        const synth = new WebAudioSynth();
+
+        // --- FRONTEND SIMULATION & RENDER LAYER ---
+        const sCanvas = document.getElementById('static-canvas');
+        const dCanvas = document.getElementById('dynamic-canvas');
+        const sCtx = sCanvas.getContext('2d');
+        const dCtx = dCanvas.getContext('2d');
+
+        let size = 0;
+        let scaleFactor = 1.0;
+        let currentTab = 'classic';
+
+        const R_SIM = 1.0;
+        const R_BALL = 0.038;
+        const R_EFF = R_SIM - R_BALL;
+
+        // Center Peg is now mathematically calculated to be exactly 1/4 the ball's size
+        const R_PEG = R_BALL / 4;
+        const R_PEG_EFF = R_PEG + R_BALL;
+        let pegFlashTimer = 0;
+
+        let ball = {
+            x: 0,
+            y: -0.4,
+            vx: 0.12,
+            vy: 0,
+            trail: []
+        };
+
+        let physicsConfig = {
+            gravity: 5.0,
+            elasticity: 1.0,
+            scaleType: 'pentatonic'
+        };
+
+        function resize() {
+            const rect = dCanvas.parentElement.getBoundingClientRect();
+            size = Math.min(rect.width, rect.height) * window.devicePixelRatio;
+
+            sCanvas.width = size;
+            sCanvas.height = size;
+            dCanvas.width = size;
+            dCanvas.height = size;
+
+            scaleFactor = (size / 2) * 0.95;
+
+            drawStaticScene();
+        }
+
+        function simToPixel(x, y) {
+            const centerX = size / 2;
+            const centerY = size / 2;
+            return {
+                x: centerX + x * scaleFactor,
+                y: centerY + y * scaleFactor
+            };
+        }
+
+        function pixelToSim(px, py) {
+            const rect = dCanvas.getBoundingClientRect();
+            const xLocal = (px - rect.left) * window.devicePixelRatio;
+            const yLocal = (py - rect.top) * window.devicePixelRatio;
+            const centerX = size / 2;
+            const centerY = size / 2;
+            return {
+                x: (xLocal - centerX) / scaleFactor,
+                y: (yLocal - centerY) / scaleFactor
+            };
+        }
+
+        const collisionPoints = [];
+
+        function drawStaticScene() {
+            sCtx.clearRect(0, 0, size, size);
+
+            const center = simToPixel(0, 0);
+            const limitRadius = R_SIM * scaleFactor;
+
+            // Outer Circle Boundary
+            sCtx.beginPath();
+            sCtx.arc(center.x, center.y, limitRadius, 0, Math.PI * 2);
+            sCtx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            sCtx.lineWidth = 3;
+            sCtx.shadowBlur = 10;
+            sCtx.shadowColor = 'rgba(255, 255, 255, 0.4)';
+            sCtx.stroke();
+            sCtx.shadowBlur = 0;
+
+            if (currentTab === 'classic') {
+                // Center Reference Dot
+                sCtx.beginPath();
+                sCtx.arc(center.x, center.y, 4, 0, Math.PI * 2);
+                sCtx.fillStyle = '#ffffff';
+                sCtx.fill();
+
+                // Draw Classic Center-to-Edge Connection Lines
+                collisionPoints.forEach(pt => {
+                    const pixelPt = simToPixel(pt.x, pt.y);
+                    sCtx.beginPath();
+                    sCtx.moveTo(center.x, center.y);
+                    sCtx.lineTo(pixelPt.x, pixelPt.y);
+                    sCtx.strokeStyle = pt.color;
+                    sCtx.lineWidth = 0.8;
+                    sCtx.stroke();
+                });
+            } else {
+                // Draw the 1/4 size physical neon peg in center (Tab 2)
+                const pPegRadius = R_PEG * scaleFactor;
+                sCtx.beginPath();
+                sCtx.arc(center.x, center.y, pPegRadius, 0, Math.PI * 2);
+
+                if (pegFlashTimer > 0) {
+                    sCtx.fillStyle = `rgba(102, 252, 241, ${0.2 + pegFlashTimer * 0.6})`;
+                    sCtx.strokeStyle = '#ffffff';
+                    sCtx.shadowBlur = 15;
+                    sCtx.shadowColor = 'var(--accent-color)';
+                } else {
+                    sCtx.fillStyle = 'rgba(31, 40, 51, 0.9)';
+                    sCtx.strokeStyle = 'var(--accent-color)';
+                    sCtx.shadowBlur = 6;
+                    sCtx.shadowColor = 'var(--accent-dim)';
+                }
+                sCtx.lineWidth = 2;
+                sCtx.fill();
+                sCtx.stroke();
+                sCtx.shadowBlur = 0;
+            }
+        }
+
+        let lastTime = performance.now();
+        const dtFixed = 1 / 120;
+        let accumulator = 0;
+
+        function gameLoop(now) {
+            let frameTime = (now - lastTime) / 1000;
+            if (frameTime > 0.25) frameTime = 0.25;
+            lastTime = now;
+
+            accumulator += frameTime;
+
+            while (accumulator >= dtFixed) {
+                updatePhysics(dtFixed);
+                accumulator -= dtFixed;
+            }
+
+            if (pegFlashTimer > 0) {
+                pegFlashTimer -= 0.04;
+                if (pegFlashTimer < 0) pegFlashTimer = 0;
+                drawStaticScene();
+            }
+
+            renderDynamicScene();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updatePhysics(dt) {
+            ball.vy += physicsConfig.gravity * dt;
+
+            let tRemaining = dt;
+            let iterations = 0;
+
+            while (tRemaining > 0 && iterations < 3) {
+                iterations++;
+                const x0 = ball.x;
+                const y0 = ball.y;
+                const vx = ball.vx;
+                const vy = ball.vy;
+
+                // --- 1. Calculate Outer Boundary Collision Time ---
+                const A_out = vx * vx + vy * vy;
+                const B_out = 2 * (x0 * vx + y0 * vy);
+                const C_out = (x0 * x0 + y0 * y0) - R_EFF * R_EFF;
+
+                let tOuter = Infinity;
+                if (A_out !== 0) {
+                    const disc_out = B_out * B_out - 4 * A_out * C_out;
+                    if (disc_out >= 0) {
+                        const tTemp = (-B_out + Math.sqrt(disc_out)) / (2 * A_out);
+                        if (tTemp >= 0 && tTemp <= tRemaining) {
+                            tOuter = tTemp;
+                        }
+                    }
+                }
+
+                // --- 2. Calculate Center Peg Collision Time (Tab 2 only) ---
+                let tInner = Infinity;
+                if (currentTab === 'elastic') {
+                    const A_in = vx * vx + vy * vy;
+                    const B_in = 2 * (x0 * vx + y0 * vy);
+                    const C_in = (x0 * x0 + y0 * y0) - R_PEG_EFF * R_PEG_EFF;
+
+                    if (A_in !== 0 && B_in < 0) {
+                        const disc_in = B_in * B_in - 4 * A_in * C_in;
+                        if (disc_in >= 0) {
+                            const tTemp = (-B_in - Math.sqrt(disc_in)) / (2 * A_in);
+                            if (tTemp >= 0 && tTemp <= tRemaining) {
+                                tInner = tTemp;
+                            }
+                        }
+                    }
+                }
+
+                // --- 3. Evaluate Earliest Collision Target ---
+                if (tOuter < Infinity || tInner < Infinity) {
+                    if (tOuter <= tInner) {
+                        // OUTER CIRCLE COLLISION
+                        ball.x += vx * tOuter;
+                        ball.y += vy * tOuter;
+                        tRemaining -= tOuter;
+
+                        const len = Math.sqrt(ball.x * ball.x + ball.y * ball.y);
+                        const nx = ball.x / len;
+                        const ny = ball.y / len;
+
+                        const normDot = ball.vx * nx + ball.vy * ny;
+                        if (normDot > 0) {
+                            const e = physicsConfig.elasticity;
+                            ball.vx = ball.vx - (1 + e) * normDot * nx;
+                            ball.vy = ball.vy - (1 + e) * normDot * ny;
+
+                            const angle = Math.atan2(ball.y, ball.x);
+                            synth.playAngle(angle, physicsConfig.scaleType, false);
+
+                            const hue = Math.floor(((angle + Math.PI) / (Math.PI * 2)) * 360);
+                            collisionPoints.push({
+                                x: nx * R_SIM,
+                                y: ny * R_SIM,
+                                color: `hsla(${hue}, 85%, 65%, 0.45)`
+                            });
+
+                            drawStaticScene();
+                        }
+                    } else {
+                        // INNER CENTER PEG COLLISION
+                        ball.x += vx * tInner;
+                        ball.y += vy * tInner;
+                        tRemaining -= tInner;
+
+                        const len = Math.sqrt(ball.x * ball.x + ball.y * ball.y);
+                        const nx = ball.x / len;
+                        const ny = ball.y / len;
+
+                        const normDot = ball.vx * nx + ball.vy * ny;
+                        if (normDot < 0) {
+                            const e = physicsConfig.elasticity;
+                            ball.vx = ball.vx - (1 + e) * normDot * nx;
+                            ball.vy = ball.vy - (1 + e) * normDot * ny;
+
+                            const angle = Math.atan2(ball.y, ball.x);
+                            synth.playAngle(angle, physicsConfig.scaleType, true);
+
+                            pegFlashTimer = 1.0;
+                            drawStaticScene();
+                        }
+                    }
+                } else {
+                    ball.x += vx * tRemaining;
+                    ball.y += vy * tRemaining;
+                    tRemaining = 0;
+                }
+            }
+
+            ball.trail.push({ x: ball.x, y: ball.y });
+            if (ball.trail.length > 25) {
+                ball.trail.shift();
+            }
+        }
+
+        function renderDynamicScene() {
+            dCtx.clearRect(0, 0, size, size);
+
+            const ballPixel = simToPixel(ball.x, ball.y);
+
+            // --- Elastic Tab Dynamic Lines Rendering ---
+            if (currentTab === 'elastic') {
+                collisionPoints.forEach(pt => {
+                    const ptPixel = simToPixel(pt.x, pt.y);
+                    dCtx.beginPath();
+                    dCtx.moveTo(ptPixel.x, ptPixel.y);
+                    dCtx.lineTo(ballPixel.x, ballPixel.y);
+                    dCtx.strokeStyle = pt.color;
+                    dCtx.lineWidth = 0.85;
+                    dCtx.stroke();
+                });
+            }
+
+            // Draw ball trail gradient
+            if (ball.trail.length > 1) {
+                for (let i = 1; i < ball.trail.length; i++) {
+                    const ptA = simToPixel(ball.trail[i - 1].x, ball.trail[i - 1].y);
+                    const ptB = simToPixel(ball.trail[i].x, ball.trail[i].y);
+                    const progress = i / ball.trail.length;
+
+                    dCtx.beginPath();
+                    dCtx.moveTo(ptA.x, ptA.y);
+                    dCtx.lineTo(ptB.x, ptB.y);
+                    dCtx.strokeStyle = `rgba(102, 252, 241, ${progress * 0.45})`;
+                    dCtx.lineWidth = progress * 6;
+                    dCtx.lineCap = 'round';
+                    dCtx.stroke();
+                }
+            }
+
+            // Draw Bouncing Ball
+            const pBallRadius = R_BALL * scaleFactor;
+            dCtx.beginPath();
+            dCtx.arc(ballPixel.x, ballPixel.y, pBallRadius, 0, Math.PI * 2);
+            dCtx.fillStyle = '#ffffff';
+            dCtx.shadowBlur = 12;
+            dCtx.shadowColor = 'var(--accent-color)';
+            dCtx.fill();
+            dCtx.shadowBlur = 0;
+        }
+
+        function handleBallDrop(clientX, clientY) {
+            const simCoords = pixelToSim(clientX, clientY);
+            const dist = Math.sqrt(simCoords.x * simCoords.x + simCoords.y * simCoords.y);
+
+            const minDistanceAllowed = (currentTab === 'elastic') ? R_PEG_EFF : 0.05;
+
+            if (dist < R_EFF && dist > minDistanceAllowed) {
+                ball.x = simCoords.x;
+                ball.y = simCoords.y;
+                ball.vx = 0;
+                ball.vy = 0;
+                ball.trail = [];
+            }
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                synth.init();
+
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                currentTab = btn.getAttribute('data-tab');
+                collisionPoints.length = 0;
+                pegFlashTimer = 0;
+
+                ball.x = 0;
+                ball.y = -0.4;
+                ball.vx = 0.12;
+                ball.vy = 0;
+                ball.trail = [];
+
+                resize();
+            });
+        });
+
+        dCanvas.addEventListener('mousedown', (e) => {
+            synth.init();
+            handleBallDrop(e.clientX, e.clientY);
+        });
+
+        dCanvas.addEventListener('touchstart', (e) => {
+            synth.init();
+            if (e.touches.length > 0) {
+                handleBallDrop(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        });
+
+        document.getElementById('gravity').addEventListener('input', (e) => {
+            physicsConfig.gravity = parseFloat(e.target.value);
+        });
+
+        document.getElementById('elasticity').addEventListener('input', (e) => {
+            physicsConfig.elasticity = parseFloat(e.target.value);
+        });
+
+        document.getElementById('scale').addEventListener('change', (e) => {
+            physicsConfig.scaleType = e.target.value;
+        });
+
+        document.getElementById('btn-clear').addEventListener('click', () => {
+            collisionPoints.length = 0;
+            drawStaticScene();
+        });
+
+        setTimeout(() => {
+            if (!synth.unlocked) {
+                document.getElementById('audio-prompt').style.display = 'block';
+            }
+        }, 1000);
+
+        window.addEventListener('resize', resize);
+        window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+
+        resize();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+
+</html>
